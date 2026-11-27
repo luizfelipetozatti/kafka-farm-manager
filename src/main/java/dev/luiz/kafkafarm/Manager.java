@@ -4,6 +4,7 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
+import java.io.File;
 import java.net.*;
 import java.net.http.*;
 import java.util.concurrent.TimeUnit;
@@ -21,7 +22,9 @@ public class Manager {
    Path home=c.kafka().home();
    if(!Files.isDirectory(home.resolve("libs")) || !Files.exists(home.resolve("config/server.properties"))) throw new IllegalStateException("kafka.home deve apontar para a pasta contendo libs e config/server.properties");
    Path java=Path.of(System.getProperty("java.home"),"bin","java.exe");
-   List<String> args=List.of(java.toString(),"-Xms"+c.kafka().heapMin(),"-Xmx"+c.kafka().heapMax(),"-cp",home.resolve("libs/*").toString(),"kafka.Kafka",home.resolve("config/server.properties").toString());
+   // O curinga do classpath é interpretado pelo launcher Java; não pode ser criado como Path no Windows.
+   String libsClasspath=home.resolve("libs").toString()+File.separator+"*";
+   List<String> args=List.of(java.toString(),"-Xms"+c.kafka().heapMin(),"-Xmx"+c.kafka().heapMax(),"-cp",libsClasspath,"kafka.Kafka",home.resolve("config/server.properties").toString());
    Path kafkaLog=home.resolve("logs/manager-kafka.log");
    Files.createDirectories(kafkaLog.getParent());
    Process p=new ProcessBuilder(args).directory(home.toFile()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(kafkaLog.toFile())).start();
