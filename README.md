@@ -2,7 +2,17 @@
 
 CLI para Windows que gerencia uma instalação **local** do Apache Kafka e, opcionalmente, inicia o Kafbat UI. O objetivo é permitir que cada desenvolvedor tenha seu próprio broker para testes, sem depender de pods ou clusters compartilhados.
 
-O gerenciador inicia o Kafka diretamente pela classe `kafka.Kafka`, usando os JARs de `<kafka.home>\libs`. Assim, não depende do script `kafka-server-start.bat` para iniciar o broker.
+## Por que o gerenciador inicia o Kafka diretamente pela JVM?
+
+O Kafka Farm Manager inicia o broker chamando diretamente a classe principal `kafka.Kafka`, usando como classpath os JARs distribuídos na pasta `<kafka.home>\libs`. Essa decisão evita depender da cadeia de scripts `.bat` do Kafka no Windows.
+
+Na distribuição Apache Kafka 4.4.0, o script oficial `bin\windows\kafka-server-start.bat` consulta a arquitetura do Windows por meio do comando `wmic` para definir os parâmetros de memória padrão da JVM. O WMIC pode não estar disponível em algumas instalações atuais do Windows ou pode ser restringido pelo ambiente corporativo. Quando isso acontece, o script pode falhar antes de iniciar o broker.
+
+Para evitar essa dependência, o gerenciador monta o comando Java diretamente e define explicitamente os parâmetros de memória configurados em `application.yml` (`heapMin` e `heapMax`). Ele também inicia o processo de forma que possa registrar seu PID e direcionar a saída para `<kafka.home>\logs\manager-kafka.log`.
+
+Na prática, o gerenciador continua executando o **Kafka oficial** — não é uma implementação alternativa do broker. A diferença está somente na forma de inicialização: em vez de chamar `kafka-server-start.bat`, executa `java ... kafka.Kafka <server.properties>`.
+
+Referência: [script oficial kafka-server-start.bat do Apache Kafka 4.4.0](https://github.com/apache/kafka/blob/4.4.0/bin/windows/kafka-server-start.bat).
 
 ## 1. Versões utilizadas
 
