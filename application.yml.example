@@ -1,0 +1,14 @@
+kafka:
+  home: C:/dev/kafka
+  host: 127.0.0.1
+  port: 19092
+  heapMin: 512M
+  heapMax: 512M
+  topicsFile: kafka-topics.yml
+  startupTimeoutSeconds: 120
+ui:
+  enabled: true
+  jar: C:/dev/kafka-ui/kafbat-ui.jar
+  host: 127.0.0.1
+  port: 8080
+  startupTimeoutSeconds: 90
