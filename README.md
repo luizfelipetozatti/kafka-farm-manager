@@ -132,6 +132,10 @@ C:\dev\kafka-ui\kafbat-ui.jar
 4. Na mesma pasta do JAR, crie o arquivo `application-local.yml` com o conteúdo:
 
 ```yaml
+server:
+  address: 127.0.0.1
+  port: 8080
+
 kafka:
   clusters:
     - name: local
