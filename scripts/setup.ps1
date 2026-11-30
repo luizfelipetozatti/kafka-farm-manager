@@ -77,6 +77,31 @@ function Download-VerifiedFile {
     Write-Host "Checksum $Algorithm validado." -ForegroundColor Green
 }
 
+function Invoke-NativeCommandCapture {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments
+    )
+
+    # java -version escreve sua saída informativa em stderr, mesmo quando retorna sucesso.
+    # Windows PowerShell pode transformar essa saída em NativeCommandError.
+    # Para apenas estes comandos de diagnóstico, capturamos stderr sem interromper o setup.
+    $previousPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $outputLines = @(& $FilePath @Arguments 2>&1 | ForEach-Object { $_.ToString() })
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousPreference
+    }
+
+    return [pscustomobject]@{
+        Output   = ($outputLines -join [Environment]::NewLine)
+        ExitCode = $exitCode
+    }
+}
+
 function Assert-Jdk21 {
     Write-Step 'Verificando JDK 21'
 
@@ -85,7 +110,12 @@ function Assert-Jdk21 {
         throw 'JDK 21 nao encontrado no PATH. Instale o Eclipse Temurin JDK 21 e abra um novo CMD. https://adoptium.net/temurin/releases/?version=21'
     }
 
-    $versionOutput = (& $javaCommand.Source -version 2>&1 | Out-String)
+    $versionResult = Invoke-NativeCommandCapture -FilePath $javaCommand.Source -Arguments @('-version')
+    $versionOutput = $versionResult.Output
+    if ($versionResult.ExitCode -ne 0) {
+        throw "Falha ao executar java -version: $versionOutput"
+    }
+
     if ($versionOutput -notmatch 'version\s+"(?<major>\d+)') {
         throw "Nao foi possivel identificar a versao do Java. Saida: $versionOutput"
     }
@@ -94,10 +124,15 @@ function Assert-Jdk21 {
         throw "Este projeto requer JDK 21. Java encontrado: $versionOutput"
     }
 
-    $settingsOutput = (& $javaCommand.Source -XshowSettings:properties -version 2>&1 | Out-String)
+    $settingsResult = Invoke-NativeCommandCapture -FilePath $javaCommand.Source -Arguments @('-XshowSettings:properties', '-version')
+    $settingsOutput = $settingsResult.Output
+    if ($settingsResult.ExitCode -ne 0) {
+        throw "Nao foi possivel consultar as propriedades do Java: $settingsOutput"
+    }
+
     $homeMatch = [regex]::Match($settingsOutput, 'java\.home\s*=\s*(.+)')
     if (-not $homeMatch.Success) {
-        throw 'Nao foi possivel identificar JAVA_HOME a partir do Java em execucao.'
+        throw "Nao foi possivel identificar java.home. Saida: $settingsOutput"
     }
 
     $javaHome = $homeMatch.Groups[1].Value.Trim()
