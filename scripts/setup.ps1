@@ -1,0 +1,284 @@
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$ProjectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$RuntimeRoot = Join-Path $ProjectRoot '.runtime'
+$DownloadsDir = Join-Path $RuntimeRoot 'downloads'
+
+$KafkaVersion = '4.4.0'
+$KafkaArchiveName = 'kafka_2.13-4.4.0.tgz'
+$KafkaHome = Join-Path $RuntimeRoot 'kafka_2.13-4.4.0'
+$KafkaUrl = "https://downloads.apache.org/kafka/$KafkaVersion/$KafkaArchiveName"
+
+$KafbatVersion = '1.4.2'
+$KafbatDir = Join-Path $RuntimeRoot 'kafka-ui'
+$KafbatJar = Join-Path $KafbatDir 'api-v1.4.2.jar'
+$KafbatUrl = 'https://github.com/kafbat/kafka-ui/releases/download/v1.4.2/api-v1.4.2.jar'
+$KafbatSha256 = '49033ee178312abe89caa09bdeea80d8de6596489e32f56a138cea12ae1aa86f'
+
+$MavenVersion = '3.10.2'
+$MavenArchiveName = "apache-maven-$MavenVersion-bin.tar.gz"
+$MavenHome = Join-Path $RuntimeRoot "apache-maven-$MavenVersion"
+$MavenUrl = "https://dlcdn.apache.org/maven/maven-3/$MavenVersion/binaries/$MavenArchiveName"
+
+function Write-Step {
+    param([string]$Message)
+    Write-Host ''
+    Write-Host "==> $Message" -ForegroundColor Cyan
+}
+
+function Get-RemoteSha512 {
+    param([string]$Uri)
+
+    $response = Invoke-WebRequest -Uri $Uri -UseBasicParsing
+    $normalized = [regex]::Replace([string]$response.Content, '\s', '')
+    $match = [regex]::Match($normalized, '(?i)[0-9a-f]{128}')
+
+    if (-not $match.Success) {
+        throw "Nao foi possivel ler o SHA-512 publicado em: $Uri"
+    }
+
+    return $match.Value.ToUpperInvariant()
+}
+
+function Download-VerifiedFile {
+    param(
+        [string]$Uri,
+        [string]$Destination,
+        [ValidateSet('SHA256', 'SHA512')][string]$Algorithm,
+        [string]$ExpectedHash
+    )
+
+    if (Test-Path -LiteralPath $Destination) {
+        $currentHash = (Get-FileHash -LiteralPath $Destination -Algorithm $Algorithm).Hash
+        if ($currentHash -eq $ExpectedHash) {
+            Write-Host "Arquivo ja baixado e validado: $([System.IO.Path]::GetFileName($Destination))"
+            return
+        }
+
+        Write-Host "Arquivo existente com checksum diferente. Sera baixado novamente." -ForegroundColor Yellow
+        Remove-Item -LiteralPath $Destination -Force
+    }
+
+    Write-Host "Baixando $([System.IO.Path]::GetFileName($Destination)) ..."
+    Invoke-WebRequest -Uri $Uri -OutFile $Destination -UseBasicParsing
+
+    $actualHash = (Get-FileHash -LiteralPath $Destination -Algorithm $Algorithm).Hash
+    if ($actualHash -ne $ExpectedHash) {
+        Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
+        throw "Falha na validacao $Algorithm de $Destination. Download removido."
+    }
+
+    Write-Host "Checksum $Algorithm validado." -ForegroundColor Green
+}
+
+function Assert-Jdk21 {
+    Write-Step 'Verificando JDK 21'
+
+    $javaCommand = Get-Command 'java.exe' -ErrorAction SilentlyContinue
+    if ($null -eq $javaCommand) {
+        throw 'JDK 21 nao encontrado no PATH. Instale o Eclipse Temurin JDK 21 e abra um novo CMD. https://adoptium.net/temurin/releases/?version=21'
+    }
+
+    $versionOutput = (& $javaCommand.Source -version 2>&1 | Out-String)
+    if ($versionOutput -notmatch 'version\s+"(?<major>\d+)') {
+        throw "Nao foi possivel identificar a versao do Java. Saida: $versionOutput"
+    }
+
+    if ([int]$Matches['major'] -ne 21) {
+        throw "Este projeto requer JDK 21. Java encontrado: $versionOutput"
+    }
+
+    $settingsOutput = (& $javaCommand.Source -XshowSettings:properties -version 2>&1 | Out-String)
+    $homeMatch = [regex]::Match($settingsOutput, 'java\.home\s*=\s*(.+)')
+    if (-not $homeMatch.Success) {
+        throw 'Nao foi possivel identificar JAVA_HOME a partir do Java em execucao.'
+    }
+
+    $javaHome = $homeMatch.Groups[1].Value.Trim()
+    $javacPath = Join-Path $javaHome 'bin\javac.exe'
+    if (-not (Test-Path -LiteralPath $javacPath)) {
+        throw "Foi encontrado um runtime Java, mas nao um JDK completo. javac.exe nao existe em $javacPath"
+    }
+
+    $env:JAVA_HOME = $javaHome
+    $env:PATH = "$(Join-Path $javaHome 'bin');$env:PATH"
+    Write-Host "JDK 21 validado: $javaHome" -ForegroundColor Green
+}
+
+try {
+    Write-Host 'Kafka Farm Manager - preparacao do ambiente local' -ForegroundColor White
+    Assert-Jdk21
+
+    if (-not (Get-Command 'tar.exe' -ErrorAction SilentlyContinue)) {
+        throw 'tar.exe nao foi encontrado. Atualize o Windows ou disponibilize o utilitario tar.exe no PATH.'
+    }
+
+    New-Item -ItemType Directory -Path $DownloadsDir -Force | Out-Null
+
+    Write-Step "Preparando Apache Kafka $KafkaVersion"
+    if (-not (Test-Path -LiteralPath (Join-Path $KafkaHome 'libs'))) {
+        $kafkaArchive = Join-Path $DownloadsDir $KafkaArchiveName
+        $kafkaSha512 = Get-RemoteSha512 "$KafkaUrl.sha512"
+        Download-VerifiedFile -Uri $KafkaUrl -Destination $kafkaArchive -Algorithm SHA512 -ExpectedHash $kafkaSha512
+
+        if (Test-Path -LiteralPath $KafkaHome) {
+            Remove-Item -LiteralPath $KafkaHome -Recurse -Force
+        }
+
+        & tar.exe -xzf $kafkaArchive -C $RuntimeRoot
+        if ($LASTEXITCODE -ne 0) {
+            throw "Falha ao extrair o Kafka. Codigo do tar: $LASTEXITCODE"
+        }
+    }
+
+    if (-not (Test-Path -LiteralPath (Join-Path $KafkaHome 'libs')) -or
+        -not (Test-Path -LiteralPath (Join-Path $KafkaHome 'config\server.properties'))) {
+        throw "Distribuicao Kafka incompleta em $KafkaHome"
+    }
+
+    Write-Step "Preparando Kafbat UI $KafbatVersion"
+    New-Item -ItemType Directory -Path $KafbatDir -Force | Out-Null
+    Download-VerifiedFile -Uri $KafbatUrl -Destination $KafbatJar -Algorithm SHA256 -ExpectedHash $KafbatSha256
+
+    $uiConfig = Join-Path $KafbatDir 'application-local.yml'
+    if (-not (Test-Path -LiteralPath $uiConfig)) {
+        $uiConfigContent = @'
+server:
+  address: 127.0.0.1
+  port: 8080
+
+kafka:
+  clusters:
+    - name: local
+      bootstrapServers: 127.0.0.1:19092
+
+dynamic.config.enabled: true
+
+auth:
+  type: DISABLED
+'@
+        [System.IO.File]::WriteAllText($uiConfig, $uiConfigContent, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host 'Configuracao local do Kafbat UI criada.'
+    } else {
+        Write-Host 'Configuracao existente do Kafbat UI preservada.'
+    }
+
+    Write-Step 'Configurando Kafka local em modo KRaft'
+    $serverProperties = Join-Path $KafkaHome 'config\server.properties'
+    $kafkaDataDir = Join-Path $RuntimeRoot 'kafka-data'
+    New-Item -ItemType Directory -Path $kafkaDataDir -Force | Out-Null
+    $metaProperties = Join-Path $kafkaDataDir 'meta.properties'
+
+    if (-not (Test-Path -LiteralPath $metaProperties)) {
+        $templatePath = Join-Path $ProjectRoot 'config\server.properties.template'
+        if (-not (Test-Path -LiteralPath $templatePath)) {
+            throw "Template nao encontrado: $templatePath"
+        }
+
+        $backupPath = "$serverProperties.apache-default"
+        if (-not (Test-Path -LiteralPath $backupPath)) {
+            Copy-Item -LiteralPath $serverProperties -Destination $backupPath
+        }
+
+        $logDirValue = [System.IO.Path]::GetFullPath($kafkaDataDir).Replace('\', '/')
+        $serverConfig = (Get-Content -LiteralPath $templatePath -Raw).Replace('__KAFKA_LOG_DIR__', $logDirValue)
+        [System.IO.File]::WriteAllText($serverProperties, $serverConfig, (New-Object System.Text.UTF8Encoding($false)))
+
+        $storageTool = Join-Path $KafkaHome 'bin\windows\kafka-storage.bat'
+        if (-not (Test-Path -LiteralPath $storageTool)) {
+            throw "Utilitario de armazenamento Kafka nao encontrado: $storageTool"
+        }
+
+        Write-Host 'Gerando UUID do cluster KRaft...'
+        $uuidOutput = & $storageTool random-uuid 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Falha ao gerar UUID KRaft: $($uuidOutput -join ' ')"
+        }
+        $uuidText = $uuidOutput -join [Environment]::NewLine
+        $uuidMatch = [regex]::Match($uuidText, '(?m)^\s*([A-Za-z0-9_-]{22})\s*$')
+        if (-not $uuidMatch.Success) {
+            throw "Nao foi possivel interpretar o UUID retornado pelo Kafka: $uuidText"
+        }
+        $clusterId = $uuidMatch.Groups[1].Value
+
+        Write-Host 'Formatando o diretorio de dados KRaft (primeira execucao)...'
+        $formatOutput = & $storageTool format --standalone -t $clusterId -c $serverProperties 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Falha ao formatar o Kafka: $($formatOutput -join ' ')"
+        }
+
+        if (-not (Test-Path -LiteralPath $metaProperties)) {
+            throw "O Kafka terminou a formatacao, mas meta.properties nao foi encontrado em $kafkaDataDir"
+        }
+
+        [System.IO.File]::WriteAllText((Join-Path $RuntimeRoot 'kafka-cluster-id.txt'), $clusterId, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host 'Kafka KRaft configurado e formatado.' -ForegroundColor Green
+    } else {
+        Write-Host 'Diretorio KRaft ja formatado. Configuracao e dados existentes foram preservados.'
+    }
+
+    Write-Step 'Preparando application.yml'
+    $applicationConfig = Join-Path $ProjectRoot 'application.yml'
+    $applicationExample = Join-Path $ProjectRoot 'application.yml.example'
+    if (-not (Test-Path -LiteralPath $applicationConfig)) {
+        Copy-Item -LiteralPath $applicationExample -Destination $applicationConfig
+        Write-Host 'application.yml criado a partir do exemplo.'
+    } else {
+        Write-Host 'application.yml existente preservado; nenhum valor local foi sobrescrito.'
+    }
+
+    Write-Step "Preparando Apache Maven $MavenVersion"
+    if (-not (Test-Path -LiteralPath (Join-Path $MavenHome 'bin\mvn.cmd'))) {
+        $mavenArchive = Join-Path $DownloadsDir $MavenArchiveName
+        $mavenSha512 = Get-RemoteSha512 "$MavenUrl.sha512"
+        Download-VerifiedFile -Uri $MavenUrl -Destination $mavenArchive -Algorithm SHA512 -ExpectedHash $mavenSha512
+
+        $mavenParent = Join-Path $RuntimeRoot 'maven'
+        New-Item -ItemType Directory -Path $mavenParent -Force | Out-Null
+        & tar.exe -xzf $mavenArchive -C $mavenParent
+        if ($LASTEXITCODE -ne 0) {
+            throw "Falha ao extrair o Maven. Codigo do tar: $LASTEXITCODE"
+        }
+        $MavenHome = Join-Path $mavenParent "apache-maven-$MavenVersion"
+    }
+
+    $mavenCommand = Join-Path $MavenHome 'bin\mvn.cmd'
+    if (-not (Test-Path -LiteralPath $mavenCommand)) {
+        throw "Maven nao encontrado depois da extracao: $mavenCommand"
+    }
+
+    Write-Step 'Compilando o projeto e executando os testes'
+    Push-Location $ProjectRoot
+    try {
+        & $mavenCommand clean test package
+        if ($LASTEXITCODE -ne 0) {
+            throw "Build Maven falhou com codigo $LASTEXITCODE"
+        }
+    } finally {
+        Pop-Location
+    }
+
+    Write-Host ''
+    Write-Host 'PREPARACAO CONCLUIDA' -ForegroundColor Green
+    Write-Host "Kafka: $KafkaHome"
+    Write-Host "Kafbat UI: $KafbatJar"
+    Write-Host "Maven: $MavenHome"
+    Write-Host "Configuracao: $applicationConfig"
+    Write-Host "Fat JAR: $(Join-Path $ProjectRoot 'target\kafka-farm-manager-1.0.0.jar')"
+    Write-Host ''
+    Write-Host 'Revise application.yml e depois execute:'
+    Write-Host 'java -jar target\kafka-farm-manager-1.0.0.jar status'
+    Write-Host 'java -jar target\kafka-farm-manager-1.0.0.jar start'
+    exit 0
+}
+catch {
+    Write-Host ''
+    Write-Host "ERRO: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'Nenhuma verificacao SSL foi desativada. Se o download foi bloqueado pelo proxy, solicite liberacao dos dominios oficiais ou orientacao da TI.' -ForegroundColor Yellow
+    exit 1
+}
