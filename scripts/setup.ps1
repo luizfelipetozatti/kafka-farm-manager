@@ -124,7 +124,7 @@ try {
     Write-Step "Preparando Apache Kafka $KafkaVersion"
     if (-not (Test-Path -LiteralPath (Join-Path $KafkaHome 'libs'))) {
         $kafkaArchive = Join-Path $DownloadsDir $KafkaArchiveName
-        $kafkaSha512 = Get-RemoteSha512 "$KafkaUrl.sha512"
+        $kafkaSha512 = Get-RemoteSha512 "${KafkaUrl}.sha512"
         Download-VerifiedFile -Uri $KafkaUrl -Destination $kafkaArchive -Algorithm SHA512 -ExpectedHash $kafkaSha512
 
         if (Test-Path -LiteralPath $KafkaHome) {
@@ -182,7 +182,7 @@ auth:
             throw "Template nao encontrado: $templatePath"
         }
 
-        $backupPath = "$serverProperties.apache-default"
+        $backupPath = "${serverProperties}.apache-default"
         if (-not (Test-Path -LiteralPath $backupPath)) {
             Copy-Item -LiteralPath $serverProperties -Destination $backupPath
         }
@@ -237,7 +237,7 @@ auth:
     Write-Step "Preparando Apache Maven $MavenVersion"
     if (-not (Test-Path -LiteralPath (Join-Path $MavenHome 'bin\mvn.cmd'))) {
         $mavenArchive = Join-Path $DownloadsDir $MavenArchiveName
-        $mavenSha512 = Get-RemoteSha512 "$MavenUrl.sha512"
+        $mavenSha512 = Get-RemoteSha512 "${MavenUrl}.sha512"
         Download-VerifiedFile -Uri $MavenUrl -Destination $mavenArchive -Algorithm SHA512 -ExpectedHash $mavenSha512
 
         $mavenParent = Join-Path $RuntimeRoot 'maven'
