@@ -172,7 +172,7 @@ A configuração padrão do Kafka usa:
 
 O `application.yml` é ignorado pelo Git. Se o arquivo já existir, o setup **não o sobrescreve**. Nesse caso, confira se seus caminhos apontam para a pasta `.runtime` do projeto.
 
-O setup também preserva a configuração original distribuída pelo Apache como `server.properties.apache-default`. O diretório de dados só é formatado se ainda não houver `meta.properties` e a pasta estiver vazia. Se houver arquivos sem metadados, o instalador para e pede inspeção, em vez de formatar os dados às cegas.
+O setup também preserva a configuração original distribuída pelo Apache como `server.properties.apache-default`. Para gerar o UUID do cluster e formatar o armazenamento KRaft, o instalador chama diretamente a classe `kafka.tools.StorageTool` pela JVM, usando o classpath `.runtime/kafka_2.13-4.4.0/libs/*`. Ele evita chamar `kafka-storage.bat`, que pode montar uma linha de comando maior que o limite aceito pelo Windows em algumas máquinas. O diretório de dados só é formatado se ainda não houver `meta.properties` e a pasta estiver vazia. Se houver arquivos sem metadados, o instalador para e pede inspeção, em vez de formatar os dados às cegas.
 
 ## 5. Versões utilizadas
 
