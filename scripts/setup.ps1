@@ -4,6 +4,7 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $ProjectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $RuntimeRoot = Join-Path $ProjectRoot '.runtime'
@@ -22,7 +23,7 @@ $KafbatSha256 = '49033ee178312abe89caa09bdeea80d8de6596489e32f56a138cea12ae1aa86
 
 $MavenVersion = '3.10.2'
 $MavenArchiveName = "apache-maven-$MavenVersion-bin.tar.gz"
-$MavenHome = Join-Path $RuntimeRoot "apache-maven-$MavenVersion"
+$MavenHome = Join-Path $RuntimeRoot "maven\apache-maven-$MavenVersion"
 $MavenUrl = "https://dlcdn.apache.org/maven/maven-3/$MavenVersion/binaries/$MavenArchiveName"
 
 function Write-Step {
@@ -134,6 +135,7 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "Falha ao extrair o Kafka. Codigo do tar: $LASTEXITCODE"
         }
+        Remove-Item -LiteralPath $kafkaArchive -Force -ErrorAction SilentlyContinue
     }
 
     if (-not (Test-Path -LiteralPath (Join-Path $KafkaHome 'libs')) -or
@@ -244,6 +246,7 @@ auth:
         if ($LASTEXITCODE -ne 0) {
             throw "Falha ao extrair o Maven. Codigo do tar: $LASTEXITCODE"
         }
+        Remove-Item -LiteralPath $mavenArchive -Force -ErrorAction SilentlyContinue
         $MavenHome = Join-Path $mavenParent "apache-maven-$MavenVersion"
     }
 
