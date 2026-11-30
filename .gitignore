@@ -6,3 +6,4 @@ target/
 application.yml
 application-local.yml
 manager/
+*.local.properties
