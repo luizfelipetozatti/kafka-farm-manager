@@ -224,7 +224,7 @@ dynamic.config.enabled: true
 auth:
   type: DISABLED
 '@
-        [System.IO.File]::WriteAllText($uiConfig, $uiConfigContent, [System.Text.UTF8Encoding]::new($false))
+        [System.IO.File]::WriteAllText($uiConfig, $uiConfigContent, (New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false))
         Write-Host 'Configuracao local do Kafbat UI criada.'
     } else {
         Write-Host 'Configuracao existente do Kafbat UI preservada.'
@@ -254,7 +254,7 @@ auth:
 
         $logDirValue = [System.IO.Path]::GetFullPath($kafkaDataDir).Replace('\', '/')
         $serverConfig = (Get-Content -LiteralPath $templatePath -Raw).Replace('__KAFKA_LOG_DIR__', $logDirValue)
-        [System.IO.File]::WriteAllText($serverProperties, $serverConfig, [System.Text.UTF8Encoding]::new($false))
+        [System.IO.File]::WriteAllText($serverProperties, $serverConfig, (New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false))
 
         $storageTool = Join-Path $KafkaHome 'bin\windows\kafka-storage.bat'
         if (-not (Test-Path -LiteralPath $storageTool)) {
@@ -283,7 +283,7 @@ auth:
             throw "O Kafka terminou a formatacao, mas meta.properties nao foi encontrado em $kafkaDataDir"
         }
 
-        [System.IO.File]::WriteAllText((Join-Path $RuntimeRoot 'kafka-cluster-id.txt'), $clusterId, [System.Text.UTF8Encoding]::new($false))
+        [System.IO.File]::WriteAllText((Join-Path $RuntimeRoot 'kafka-cluster-id.txt'), $clusterId, (New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false))
         Write-Host 'Kafka KRaft configurado e formatado.' -ForegroundColor Green
     } else {
         Write-Host 'Diretorio KRaft ja formatado. Configuracao e dados existentes foram preservados.'
