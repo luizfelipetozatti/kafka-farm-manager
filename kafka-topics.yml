@@ -1,19 +1,19 @@
 topics:
-  - name: dev.luiz.input
+  - name: dev.example.input
     partitions: 3
     replicationFactor: 1
-  - name: dev.luiz.output
+  - name: dev.example.output
     partitions: 3
     replicationFactor: 1
-  - name: dev.luiz.dlq
+  - name: dev.example.dlq
     partitions: 1
     replicationFactor: 1
-  - name: dev.luiz.debit.request
+  - name: dev.example.debit.request
     partitions: 3
     replicationFactor: 1
-  - name: dev.luiz.debit.response
+  - name: dev.example.debit.response
     partitions: 3
     replicationFactor: 1
-  - name: dev.luiz.debit.retry
+  - name: dev.example.debit.retry
     partitions: 3
     replicationFactor: 1
