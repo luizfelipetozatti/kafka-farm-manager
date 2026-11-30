@@ -256,27 +256,39 @@ auth:
         $serverConfig = (Get-Content -LiteralPath $templatePath -Raw).Replace('__KAFKA_LOG_DIR__', $logDirValue)
         [System.IO.File]::WriteAllText($serverProperties, $serverConfig, (New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false))
 
-        $storageTool = Join-Path $KafkaHome 'bin\windows\kafka-storage.bat'
-        if (-not (Test-Path -LiteralPath $storageTool)) {
-            throw "Utilitario de armazenamento Kafka nao encontrado: $storageTool"
-        }
+        # Executa StorageTool diretamente pela JVM. O kafka-storage.bat expande
+        # um classpath enorme e pode exceder o limite de linha de comando do Windows.
+        $javaCommand = Get-Command 'java.exe' -ErrorAction Stop
+        $kafkaClasspath = Join-Path $KafkaHome 'libs\*'
+        $storageMainClass = 'kafka.tools.StorageTool'
 
         Write-Host 'Gerando UUID do cluster KRaft...'
-        $uuidOutput = & $storageTool random-uuid 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            throw "Falha ao gerar UUID KRaft: $($uuidOutput -join ' ')"
+        $uuidArgs = @('-cp', $kafkaClasspath, $storageMainClass, 'random-uuid')
+        $uuidResult = Invoke-NativeCommandCapture -FilePath $javaCommand.Source -Arguments $uuidArgs
+        if ($uuidResult.ExitCode -ne 0) {
+            throw "Falha ao gerar UUID KRaft: $($uuidResult.Output)"
         }
-        $uuidText = $uuidOutput -join [Environment]::NewLine
-        $uuidMatch = [regex]::Match($uuidText, '(?m)^\s*([A-Za-z0-9_-]{22})\s*$')
+
+        $uuidMatch = [regex]::Match($uuidResult.Output, '(?m)^\s*([A-Za-z0-9_-]{22})\s*$')
         if (-not $uuidMatch.Success) {
-            throw "Nao foi possivel interpretar o UUID retornado pelo Kafka: $uuidText"
+            throw "Nao foi possivel interpretar o UUID retornado pelo Kafka: $($uuidResult.Output)"
         }
         $clusterId = $uuidMatch.Groups[1].Value
 
         Write-Host 'Formatando o diretorio de dados KRaft (primeira execucao)...'
-        $formatOutput = & $storageTool format --standalone -t $clusterId -c $serverProperties 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            throw "Falha ao formatar o Kafka: $($formatOutput -join ' ')"
+        $formatArgs = @(
+            '-cp', $kafkaClasspath,
+            $storageMainClass,
+            'format', '--standalone',
+            '-t', $clusterId,
+            '-c', $serverProperties
+        )
+        $formatResult = Invoke-NativeCommandCapture -FilePath $javaCommand.Source -Arguments $formatArgs
+        if ($formatResult.ExitCode -ne 0) {
+            throw "Falha ao formatar o Kafka: $($formatResult.Output)"
+        }
+        if (-not [string]::IsNullOrWhiteSpace($formatResult.Output)) {
+            Write-Host $formatResult.Output
         }
 
         if (-not (Test-Path -LiteralPath $metaProperties)) {
