@@ -1,68 +1,31 @@
 # Kafka Farm Manager
 
-CLI para Windows que gerencia uma instalação **local** do Apache Kafka e, opcionalmente, inicia o Kafbat UI. O objetivo é permitir que cada desenvolvedor tenha seu próprio broker para testes, sem depender de pods ou clusters compartilhados.
+Gerenciador de um ambiente **Kafka local para Windows**, com inicialização e parada do broker e do Kafbat UI. Cada desenvolvedor mantém sua própria instalação e seus próprios dados, sem depender de pods ou clusters compartilhados.
 
-## Preparação automática
+## Comece por aqui
 
-Depois de clonar o repositório, basta ter **Git e JDK 21** instalados. O Windows fornece PowerShell e, nas versões atuais do Windows 10/11, também o utilitário `tar.exe`, usados pelo instalador.
+Depois de instalar o **Git** e o **JDK 21**, o processo é simples:
 
-Na raiz do projeto, execute:
+1. Clone este repositório.
+2. Entre na pasta do projeto.
+3. Execute **`setup.cmd`**.
+4. Quando a preparação terminar, use os comandos `start`, `status` e `stop`.
 
-```cmd
-setup.cmd
-```
+Você **não precisa baixar Kafka, Kafbat UI ou Maven manualmente**, nem editar o `server.properties` na instalação padrão. O instalador prepara esses componentes e configura o ambiente local automaticamente.
 
-O instalador prepara o ambiente local em `.runtime/` e executa o build do projeto. Ele:
+### Pré-requisitos
 
-1. Confere se há um JDK 21 completo (incluindo `javac`).
-2. Baixa Apache Kafka 4.4.0 e valida o SHA-512 publicado pelo Apache.
-3. Extrai o Kafka em `.runtime/kafka_2.13-4.4.0`.
-4. Gera a configuração de um broker KRaft local nas portas 19092 e 19093.
-5. Gera um UUID e formata o armazenamento KRaft somente na primeira preparação. Se a pasta de dados não estiver vazia e não tiver `meta.properties`, interrompe a preparação em vez de formatá-la às cegas.
-6. Baixa Kafbat UI 1.4.2 e valida o SHA-256 do artefato publicado na release oficial.
-7. Cria a configuração local do Kafbat UI, vinculada a `127.0.0.1:8080`.
-8. Baixa Apache Maven 3.10.2, valida seu SHA-512 e o extrai em `.runtime/maven/`.
-9. Cria `application.yml` a partir de `application.yml.example`, se ainda não existir.
-10. Executa `mvn clean test package` e gera o Fat JAR.
+- Windows 10/11.
+- Git for Windows.
+- JDK 21 completo, com `java` e `javac` disponíveis no `PATH`.
+- PowerShell e `tar.exe` — disponíveis por padrão nas versões atuais do Windows 10/11.
+- Acesso HTTPS aos endereços de download e aos repositórios Maven.
 
-Os downloads são feitos por HTTPS usando os certificados confiáveis do Windows. O instalador **não desativa a validação SSL** e não exige instalação global do Maven. O comando `setup.cmd` inicia o PowerShell com política de execução restrita apenas ao processo do instalador; não altera a política global ou do usuário.
+> O JDK 21 é o único runtime que precisa estar instalado antes de executar o setup. O Maven, o Kafka e o Kafbat UI são baixados pelo próprio instalador.
 
-### Pré-requisitos e acesso à rede
+## 1. Clonar o projeto
 
-- Windows 10/11, com PowerShell e `tar.exe`.
-- Git instalado.
-- JDK 21 (JDK completo, não apenas JRE), disponível no `PATH`.
-- Acesso HTTPS aos domínios oficiais `downloads.apache.org`, `dlcdn.apache.org`, `github.com` e aos repositórios Maven utilizados pelo build.
-
-Em rede corporativa, o proxy ou a inspeção HTTPS pode bloquear algum download. Nesse caso, solicite à TI a liberação dos domínios ou a instalação da CA corporativa no repositório de certificados confiáveis do Windows. Não use `sslVerify=false`.
-
-## 1. Versões fixadas
-
-| Componente | Versão | Distribuição / finalidade |
-|---|---:|---|
-| Java JDK | 21 | Compilar o gerenciador e executar Kafka/Kafbat UI |
-| Apache Kafka | 4.4.0 | Binário Scala 2.13 |
-| Kafbat UI | 1.4.2 | Interface web, compatível com Java 21 |
-| Apache Maven | 3.10.2 | Baixado localmente pelo instalador |
-
-As versões são fixadas para que todos os desenvolvedores reproduzam o mesmo ambiente.
-
-**Por que Kafbat UI 1.4.2?** O Kafbat UI 1.5.1 passou a usar Java 25 no build. Como o gerenciador inicia a UI com o mesmo Java 21, o projeto fixa a versão 1.4.2. Não atualize essa versão sem revisar a compatibilidade de Java e a forma de inicialização da UI.
-
-### Downloads oficiais e referências
-
-- [Eclipse Temurin JDK 21](https://adoptium.net/temurin/releases/?version=21)
-- [Apache Kafka 4.4.0 — downloads](https://kafka.apache.org/community/downloads/)
-- [Apache Kafka 4.4.0 — binário Scala 2.13](https://downloads.apache.org/kafka/4.4.0/kafka_2.13-4.4.0.tgz)
-- [Apache Kafka 4.4.0 — SHA-512](https://downloads.apache.org/kafka/4.4.0/kafka_2.13-4.4.0.tgz.sha512)
-- [Kafbat UI 1.4.2 — release](https://github.com/kafbat/kafka-ui/releases/tag/v1.4.2)
-- [Kafbat UI 1.4.2 — JAR](https://github.com/kafbat/kafka-ui/releases/download/v1.4.2/api-v1.4.2.jar)
-- [Apache Maven 3.10.2 — binário](https://dlcdn.apache.org/maven/maven-3/3.10.2/binaries/apache-maven-3.10.2-bin.tar.gz)
-- [Apache Maven 3.10.2 — SHA-512](https://dlcdn.apache.org/maven/maven-3/3.10.2/binaries/apache-maven-3.10.2-bin.tar.gz.sha512)
-
-## 2. Clonar o repositório
-
-Escolha uma pasta na qual seu usuário tenha permissão de escrita:
+Abra o CMD em uma pasta onde seu usuário tenha permissão de escrita. Exemplo:
 
 ```cmd
 cd /d %USERPROFILE%
@@ -72,40 +35,115 @@ git clone https://github.com/luizfelipetozatti/kafka-farm-manager.git
 cd kafka-farm-manager
 ```
 
-Se a pasta `repos` já existir, não execute novamente o `mkdir`; apenas entre nela.
+Se a pasta `repos` já existir, apenas entre nela; não é necessário executar `mkdir` novamente.
 
-Se o Git apresentar `could not create work tree dir ... Permission denied`, clone em uma pasta do perfil do usuário, como `%USERPROFILE%\repos`, em vez de uma pasta protegida.
+## 2. Executar o instalador
 
-Em algumas redes corporativas, o Git pode apresentar `SSL certificate problem: self-signed certificate in certificate chain`. Quando a infraestrutura corporativa já instala a CA de inspeção HTTPS no Windows, configure o Git for Windows para usar os certificados do Windows:
-
-```cmd
-git config --global http.sslBackend schannel
-```
-
-O instalador PowerShell também utiliza os certificados confiáveis do Windows. Se a CA corporativa não estiver instalada, peça orientação à TI. Não desative a validação SSL.
-
-## 3. Executar a preparação
-
-Na raiz de `kafka-farm-manager`, execute:
+Na raiz do projeto, execute:
 
 ```cmd
 setup.cmd
 ```
 
-O processo pode demorar conforme a conexão, pois baixa os binários do Kafka e do Kafbat UI e também resolve as dependências Maven. Ao final, o script informa `PREPARACAO CONCLUIDA` e o build deve terminar com `BUILD SUCCESS`.
+**É só isso para preparar o ambiente.** Não execute scripts de instalação do Kafka separadamente e não precisa abrir ou editar os arquivos de configuração antes do setup.
 
-O instalador é idempotente para o uso normal:
-- Arquivos já baixados são reutilizados após validação de checksum.
-- O diretório KRaft só é formatado quando ainda não existe `meta.properties` e a pasta de dados está vazia.
-- Dados e configuração Kafka já formatados são preservados em novas execuções.
-- Um `application.yml` existente nunca é sobrescrito.
-- O arquivo original `server.properties` da distribuição é preservado como `server.properties.apache-default` antes da configuração local inicial.
+### O que o `setup.cmd` faz
 
-Se o instalador falhar, leia a mensagem mostrada no terminal, corrija o pré-requisito ou a conectividade e execute `setup.cmd` novamente.
+O arquivo `setup.cmd` inicia o instalador PowerShell do projeto. Ele executa as etapas abaixo, em sequência:
 
-## 4. Configuração local
+| Etapa | O que é feito |
+|---|---|
+| 1. Java | Confere se existe um JDK 21 completo, incluindo `javac` |
+| 2. Kafka | Baixa Apache Kafka 4.4.0, valida o SHA-512 e extrai a distribuição |
+| 3. Configuração Kafka | Gera `server.properties` para um broker local KRaft, nas portas 19092 e 19093 |
+| 4. Dados KRaft | Gera um UUID e formata o armazenamento local na primeira instalação |
+| 5. Kafbat UI | Baixa Kafbat UI 1.4.2, valida o SHA-256 e prepara sua configuração |
+| 6. Maven | Baixa Apache Maven 3.10.2, valida o SHA-512 e o extrai localmente |
+| 7. Configuração do projeto | Cria `application.yml` a partir do exemplo, se ainda não existir |
+| 8. Build | Executa os testes e gera o Fat JAR com `clean test package` |
 
-O instalador cria `application.yml` a partir de `application.yml.example`. O exemplo usa caminhos relativos ao diretório do repositório:
+Ao final, procure pelas mensagens:
+
+```text
+PREPARACAO CONCLUIDA
+BUILD SUCCESS
+```
+
+O JAR do gerenciador estará em:
+
+```text
+target\kafka-farm-manager-1.0.0.jar
+```
+
+### Onde tudo é instalado?
+
+Os binários e dados ficam dentro da pasta do projeto, em `.runtime/`. Essa pasta é ignorada pelo Git e não é enviada ao repositório:
+
+```text
+kafka-farm-manager/
+├── setup.cmd
+├── application.yml
+├── application.yml.example
+├── kafka-topics.yml
+├── target/
+│   └── kafka-farm-manager-1.0.0.jar
+└── .runtime/
+    ├── kafka_2.13-4.4.0/
+    │   ├── bin/
+    │   ├── config/
+    │   │   └── server.properties
+    │   ├── libs/
+    │   ├── logs/
+    │   └── manager/
+    ├── kafka-ui/
+    │   ├── api-v1.4.2.jar
+    │   └── application-local.yml
+    ├── kafka-data/
+    └── maven/
+        └── apache-maven-3.10.2/
+```
+
+Cada colega terá sua própria cópia desses binários e seu próprio diretório de dados. **Não compartilhe nem versione a pasta `.runtime/kafka-data`.**
+
+## 3. Usar o ambiente
+
+Execute os comandos a partir da raiz do repositório.
+
+### Verificar o status
+
+```cmd
+java -jar target\kafka-farm-manager-1.0.0.jar status
+```
+
+### Iniciar Kafka, tópicos e Kafbat UI
+
+```cmd
+java -jar target\kafka-farm-manager-1.0.0.jar start
+```
+
+O gerenciador inicia o broker local, aguarda a conexão, cria os tópicos definidos em `kafka-topics.yml` que ainda não existirem e inicia o Kafbat UI.
+
+### Abrir a interface
+
+Depois que o comando `start` terminar, abra:
+
+http://127.0.0.1:8080
+
+A interface é vinculada ao loopback e configurada para conectar somente ao Kafka local em `127.0.0.1:19092`. A autenticação da UI está desabilitada para este cenário local. Não exponha essa interface à rede corporativa ou à internet.
+
+### Parar os serviços
+
+```cmd
+java -jar target\kafka-farm-manager-1.0.0.jar stop
+```
+
+O gerenciador tenta encerrar primeiro o Kafbat UI e depois o Kafka. Ele aguarda até 15 segundos por processo e pode forçar o encerramento se necessário. Não execute `stop` durante um processamento local que precise preservar.
+
+## 4. Configuração padrão
+
+Em um clone novo, o instalador cria automaticamente `application.yml` com os caminhos relativos para a pasta `.runtime`. Normalmente, não há nada para editar.
+
+O exemplo contém:
 
 ```yaml
 kafka:
@@ -125,106 +163,73 @@ ui:
   startupTimeoutSeconds: 90
 ```
 
-Normalmente, não é necessário alterar esses caminhos. Ajuste memória, portas ou desative a UI (`enabled: false`) se sua máquina precisar de outra configuração. Se o arquivo `application.yml` já existir, o instalador o preserva; atualize-o manualmente quando necessário.
+A configuração padrão do Kafka usa:
 
-A configuração KRaft gerada pelo instalador fica em `.runtime/kafka_2.13-4.4.0/config/server.properties`. Ela utiliza:
-- Broker PLAINTEXT em `127.0.0.1:19092`.
-- Controller KRaft em `127.0.0.1:19093`.
-- Dados em `.runtime/kafka-data`.
-- Um único nó combinado broker/controller, adequado para desenvolvimento local.
+- Broker PLAINTEXT: `127.0.0.1:19092`.
+- Controller KRaft: `127.0.0.1:19093`.
+- Um único nó combinado broker/controller.
+- Dados locais em `.runtime/kafka-data`.
 
-O armazenamento KRaft recebe um UUID próprio e é formatado automaticamente uma única vez. Não apague `.runtime/kafka-data` se quiser preservar mensagens e tópicos locais.
+O `application.yml` é ignorado pelo Git. Se o arquivo já existir, o setup **não o sobrescreve**. Nesse caso, confira se seus caminhos apontam para a pasta `.runtime` do projeto.
 
-## 5. Executar o gerenciador
+O setup também preserva a configuração original distribuída pelo Apache como `server.properties.apache-default`. O diretório de dados só é formatado se ainda não houver `meta.properties` e a pasta estiver vazia. Se houver arquivos sem metadados, o instalador para e pede inspeção, em vez de formatar os dados às cegas.
 
-Execute os comandos a partir da raiz do repositório.
+## 5. Versões utilizadas
 
-### Ver ajuda
+| Componente | Versão | Como é obtido |
+|---|---:|---|
+| Java JDK | 21 | Instalado previamente pelo desenvolvedor |
+| Apache Kafka | 4.4.0 (Scala 2.13) | Download automático |
+| Kafbat UI | 1.4.2 | Download automático |
+| Apache Maven | 3.10.2 | Download e extração local automáticos |
 
-```cmd
-java -jar target\kafka-farm-manager-1.0.0.jar --help
-```
+O Kafbat UI fica na versão 1.4.2 porque ela é compatível com Java 21. A versão 1.5.1 passou a utilizar Java 25 no build; não a substitua sem revisar a compatibilidade e a forma de iniciar a UI.
 
-### Verificar o status
+Os binários são obtidos das fontes oficiais:
 
-```cmd
-java -jar target\kafka-farm-manager-1.0.0.jar status
-```
+- [Eclipse Temurin JDK 21](https://adoptium.net/temurin/releases/?version=21)
+- [Apache Kafka 4.4.0](https://kafka.apache.org/community/downloads/)
+- [Kafbat UI 1.4.2](https://github.com/kafbat/kafka-ui/releases/tag/v1.4.2)
+- [Apache Maven 3.10.2](https://maven.apache.org/download.cgi)
 
-### Iniciar Kafka, tópicos e Kafbat UI
+## 6. Solução de problemas
 
-```cmd
-java -jar target\kafka-farm-manager-1.0.0.jar start
-```
+**O setup informa que não encontrou Java 21**
 
-O comando verifica se o broker responde em `127.0.0.1:19092`, inicia o processo Kafka se necessário, aguarda o broker ficar disponível, cria os tópicos ausentes e inicia o Kafbat UI se habilitado.
-
-### Criar/verificar os tópicos novamente
-
-```cmd
-java -jar target\kafka-farm-manager-1.0.0.jar topics
-```
-
-Os tópicos são definidos em `kafka-topics.yml`. O arquivo inicial contém exemplos para input, output, DLQ, request, response e retry. Ajuste os nomes e a quantidade de partições conforme a necessidade dos testes locais.
-
-### Abrir o Kafbat UI
-
-Depois de iniciar os serviços, acesse:
-
-http://127.0.0.1:8080
-
-A configuração gerada deixa a interface vinculada ao loopback (`127.0.0.1`) e aponta somente para o Kafka local. A autenticação da UI está desabilitada nesse cenário de desenvolvimento; não exponha a interface à rede corporativa ou à internet.
-
-### Parar os serviços
+Instale o JDK 21 completo, adicione a pasta `bin` ao `PATH`, abra um novo CMD e confira:
 
 ```cmd
-java -jar target\kafka-farm-manager-1.0.0.jar stop
+java -version
+javac -version
 ```
 
-O comando tenta encerrar primeiro o Kafbat UI e depois o Kafka. O gerenciador aguarda até 15 segundos pelo encerramento de cada processo e pode forçar o término se o processo não encerrar nesse intervalo. Não execute `stop` enquanto houver processamento local importante em andamento.
+Os dois comandos devem indicar a versão 21.
 
-## 6. Estrutura local gerada
+**O Git apresenta erro de permissão ao clonar**
 
-A pasta `.runtime/` é criada pelo instalador e ignorada pelo Git:
+Clone dentro de uma pasta em que seu usuário tenha permissão de escrita, como `%USERPROFILE%\repos`.
 
-```text
-.runtime/
-  downloads/                 # downloads temporarios/verificados
-  kafka_2.13-4.4.0/           # distribuicao Kafka extraida
-    config/server.properties
-    config/server.properties.apache-default
-    libs/
-    manager/
-      kafka.pid
-      kafbat-ui.pid
-    logs/
-      manager-kafka.log
-      manager-kafbat-ui.log
-  kafka-data/                 # dados locais KRaft; nao compartilhar
-  kafka-ui/
-    api-v1.4.2.jar
-    application-local.yml
-  maven/
-    apache-maven-3.10.2/
+**O Git apresenta erro SSL na rede corporativa**
+
+Quando a CA corporativa já estiver instalada nos certificados confiáveis do Windows, o Git for Windows pode usar o mecanismo de certificados do Windows:
+
+```cmd
+git config --global http.sslBackend schannel
 ```
 
-Outros arquivos importantes do projeto:
-- `application.yml`: configuração individual da máquina; ignorada pelo Git.
-- `application.yml.example`: modelo versionado.
-- `kafka-topics.yml`: definição dos tópicos locais.
-- `target\kafka-farm-manager-1.0.0.jar`: Fat JAR criado pelo Maven.
+Não desative a validação SSL. Se a CA não estiver instalada ou os downloads do setup forem bloqueados, solicite orientação à TI.
 
-Cada desenvolvedor deve ter seus próprios binários, configuração e diretório de dados. Não compartilhe `.runtime/kafka-data` nem copie o diretório de dados de uma máquina para outra.
+**O setup falha durante downloads**
 
-## 7. Portas utilizadas
+O instalador usa HTTPS e valida os checksums dos arquivos. Verifique o acesso a `downloads.apache.org`, `dlcdn.apache.org`, `github.com` e aos repositórios Maven. Se a rede corporativa bloquear esses endereços, solicite sua liberação à TI.
 
-| Serviço | Endereço | Finalidade |
-|---|---|---|
-| Kafka PLAINTEXT | 127.0.0.1:19092 | Aplicações e Kafbat UI |
-| Kafka Controller | 127.0.0.1:19093 | Controle interno KRaft |
-| Kafbat UI | http://127.0.0.1:8080 | Interface web local |
+**O setup informa que a pasta KRaft não pode ser formatada**
 
-As portas precisam estar livres antes do primeiro start. Para verificar conflitos no Windows:
+Não apague arquivos manualmente antes de entender o que existe na pasta `.runtime/kafka-data`. O instalador interrompe de propósito quando encontra dados sem `meta.properties`.
+
+**Kafka ou Kafbat UI não iniciam**
+
+Confira se as portas 19092, 19093 e 8080 estão livres:
 
 ```cmd
 netstat -ano | findstr :19092
@@ -232,56 +237,33 @@ netstat -ano | findstr :19093
 netstat -ano | findstr :8080
 ```
 
-## 8. Por que o gerenciador inicia o Kafka diretamente pela JVM?
+Consulte os logs em:
 
-O Kafka Farm Manager inicia o broker chamando diretamente a classe principal `kafka.Kafka`, usando como classpath os JARs distribuídos na pasta `<kafka.home>\libs`. Essa decisão evita depender da cadeia de scripts `.bat` do Kafka no Windows.
+```text
+.runtime\kafka_2.13-4.4.0\logs\manager-kafka.log
+.runtime\kafka_2.13-4.4.0\logs\manager-kafbat-ui.log
+```
 
-Na distribuição Apache Kafka 4.4.0, o script oficial `bin\windows\kafka-server-start.bat` consulta a arquitetura do Windows por meio do comando `wmic` para definir os parâmetros de memória padrão da JVM. O WMIC pode não estar disponível em algumas instalações atuais do Windows ou pode ser restringido pelo ambiente corporativo. Quando isso acontece, o script pode falhar antes de iniciar o broker.
+## 7. Observações técnicas e segurança
 
-Para evitar essa dependência, o gerenciador monta o comando Java diretamente e define explicitamente os parâmetros de memória configurados em `application.yml` (`heapMin` e `heapMax`). Ele também inicia o processo de forma que possa registrar seu PID e direcionar a saída para `<kafka.home>\logs\manager-kafka.log`.
+### Por que o gerenciador inicia o Kafka diretamente pela JVM?
 
-Na prática, o gerenciador continua executando o **Kafka oficial** — não é uma implementação alternativa do broker. A diferença está somente na forma de inicialização: em vez de chamar `kafka-server-start.bat`, executa `java ... kafka.Kafka <server.properties>`.
+O gerenciador chama diretamente a classe principal `kafka.Kafka`, usando os JARs da distribuição em `<kafka.home>\libs`. Assim, evita depender dos scripts `.bat` de inicialização do Kafka no Windows.
+
+Na distribuição Apache Kafka 4.4.0, o script oficial `bin\windows\kafka-server-start.bat` consulta a arquitetura do Windows por meio do comando `wmic` para definir parâmetros padrão de memória da JVM. O WMIC pode não estar disponível ou ser restringido em algumas máquinas corporativas. A chamada direta à JVM evita essa dependência e permite ao gerenciador controlar a memória, o PID e os logs do processo.
+
+O broker continua sendo o **Apache Kafka oficial**. A diferença é somente a forma de iniciá-lo.
 
 Referência: [script oficial kafka-server-start.bat do Apache Kafka 4.4.0](https://github.com/apache/kafka/blob/4.4.0/bin/windows/kafka-server-start.bat).
 
-## 9. Solução de problemas
+### Cuidados de uso
 
-**JDK 21 não encontrado ou versão diferente**
-
-Execute `java -version` e `javac -version`. Instale o JDK 21, ajuste o `PATH` e abra um novo terminal. O instalador não baixa nem instala o JDK.
-
-**tar.exe não encontrado**
-
-O instalador utiliza o `tar.exe` incluído nas versões atuais do Windows 10/11 para extrair os arquivos `.tgz`. Atualize o Windows ou peça à TI que disponibilize uma ferramenta de extração compatível.
-
-**Download bloqueado ou erro SSL**
-
-Os downloads utilizam HTTPS e a cadeia confiável do Windows. Solicite à TI a liberação de `downloads.apache.org`, `dlcdn.apache.org`, `github.com` e dos repositórios Maven necessários, ou a instalação da CA corporativa. Não desative a validação de certificados.
-
-**Checksum inválido**
-
-O arquivo baixado é removido quando a verificação falha. Execute `setup.cmd` novamente; se persistir, verifique proxy, antivírus ou inspeção de tráfego com a TI.
-
-**Build Maven falha**
-
-Confira a mensagem do Maven e a conectividade com os repositórios de dependências. Os logs do build aparecem no terminal. O Maven utilizado fica em `.runtime\maven\apache-maven-3.10.2`.
-
-**Kafka permanece OFFLINE ou o comando start falha**
-
-Confira se as portas 19092 e 19093 estão livres e consulte `.runtime\kafka_2.13-4.4.0\logs\manager-kafka.log`. Se houve uma formatação KRaft interrompida, não apague nem formate novamente os dados sem avaliar se há conteúdo a preservar.
-
-**Kafbat UI não inicia**
-
-Confirme que o JAR existe em `.runtime\kafka-ui\api-v1.4.2.jar`, que a porta 8080 está livre e consulte `.runtime\kafka_2.13-4.4.0\logs\manager-kafbat-ui.log`.
-
-## 10. Cuidados de uso
-
-- Use este projeto somente para uma instância Kafka local de desenvolvimento.
-- Mantenha os listeners vinculados a `127.0.0.1`; não configure endereços de clusters de homologação, produção ou pods compartilhados.
-- Cada desenvolvedor deve ter diretório de instalação, diretório de dados KRaft e UUID de cluster próprios.
-- Não compartilhe arquivos de dados do Kafka entre máquinas.
-- O gerenciador controla processos registrados nos arquivos PID. Se um processo for encerrado externamente, pode sobrar um PID desatualizado.
-- O comando `stop` pode recorrer ao encerramento forçado após 15 segundos; valide esse comportamento antes de utilizá-lo durante qualquer processamento que precise preservar.
+- Use somente para uma instância Kafka local de desenvolvimento.
+- Mantenha os listeners vinculados a `127.0.0.1`; não aponte o gerenciador para clusters de homologação, produção ou pods compartilhados.
+- Cada desenvolvedor deve ter seu próprio diretório de dados e UUID KRaft.
+- Não compartilhe a pasta `.runtime/kafka-data` entre máquinas.
+- A autenticação do Kafbat UI está desabilitada no perfil local; não exponha a interface fora da própria máquina.
+- O comando `stop` pode recorrer ao encerramento forçado após 15 segundos.
 
 ---
 
