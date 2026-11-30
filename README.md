@@ -11,7 +11,7 @@ Depois de instalar o **Git** e o **JDK 21**, o processo é simples:
 3. Execute **`setup.cmd`**.
 4. Quando a preparação terminar, use os comandos `start`, `status` e `stop`.
 
-Você **não precisa baixar Kafka, Kafbat UI ou Maven manualmente**, nem editar o `server.properties` na instalação padrão. O instalador prepara esses componentes e configura o ambiente local automaticamente.
+Você **não precisa baixar Kafka, Kafbat UI ou Maven manualmente**, nem editar o `server.properties` na instalação padrão. O instalador prepara esses componentes e configura o ambiente local automaticamente. Na primeira execução, ele também solicita os dois endereços bootstrap internos (DEV e UAT) para cadastrar os clusters remotos no Kafbat UI. Esses endereços ficam somente em um arquivo local ignorado pelo Git.
 
 ### Pré-requisitos
 
@@ -57,7 +57,7 @@ O arquivo `setup.cmd` inicia o instalador PowerShell do projeto. Ele executa as 
 | 2. Kafka | Baixa Apache Kafka 4.4.0, valida o SHA-512 e extrai a distribuição |
 | 3. Configuração Kafka | Gera `server.properties` para um broker local KRaft, nas portas 19092 e 19093 |
 | 4. Dados KRaft | Gera um UUID e formata o armazenamento local na primeira instalação |
-| 5. Kafbat UI | Baixa Kafbat UI 1.4.2, valida o SHA-256 e prepara sua configuração |
+| 5. Kafbat UI | Baixa Kafbat UI 1.4.2, valida o SHA-256, solicita os bootstrap servers DEV/UAT uma vez e configura três clusters: local, dev-events-broker e uat-events-broker |
 | 6. Maven | Baixa Apache Maven 3.10.2, valida o SHA-512 e o extrai localmente |
 | 7. Configuração do projeto | Cria `application.yml` a partir do exemplo, se ainda não existir |
 | 8. Build | Executa os testes e gera o Fat JAR com `clean test package` |
@@ -97,13 +97,14 @@ kafka-farm-manager/
     │   └── manager/
     ├── kafka-ui/
     │   ├── api-v1.4.2.jar
-    │   └── application-local.yml
+    │   ├── application-local.yml
+    │   └── clusters.local.properties
     ├── kafka-data/
     └── maven/
         └── apache-maven-3.10.2/
 ```
 
-Cada colega terá sua própria cópia desses binários e seu próprio diretório de dados. **Não compartilhe nem versione a pasta `.runtime/kafka-data`.**
+Cada colega terá sua própria cópia desses binários e seu próprio diretório de dados. O arquivo `.runtime/kafka-ui/clusters.local.properties` guarda os endereços internos informados durante o setup; ele também fica fora do Git. **Não compartilhe nem versione a pasta `.runtime/kafka-data` ou arquivos locais de configuração.**
 
 ## 3. Usar o ambiente
 
@@ -129,7 +130,7 @@ Depois que o comando `start` terminar, abra:
 
 http://127.0.0.1:8080
 
-A interface é vinculada ao loopback e configurada para conectar somente ao Kafka local em `127.0.0.1:19092`. A autenticação da UI está desabilitada para este cenário local. Não exponha essa interface à rede corporativa ou à internet.
+A interface é vinculada ao loopback (`127.0.0.1`) e configurada com três clusters: `local`, `dev-events-broker` e `uat-events-broker`. A autenticação da UI está desabilitada para este cenário local. Não exponha essa interface à rede corporativa ou à internet.
 
 ### Parar os serviços
 
@@ -171,6 +172,8 @@ A configuração padrão do Kafka usa:
 - Dados locais em `.runtime/kafka-data`.
 
 O `application.yml` é ignorado pelo Git. Se o arquivo já existir, o setup **não o sobrescreve**. Nesse caso, confira se seus caminhos apontam para a pasta `.runtime` do projeto.
+
+Na primeira execução, o setup solicita os bootstrap servers dos clusters `dev-events-broker` e `uat-events-broker` no formato `host:porta`. Depois, grava esses valores em `.runtime/kafka-ui/clusters.local.properties` e gera `.runtime/kafka-ui/application-local.yml` com os três clusters. Nas execuções seguintes, os valores válidos são reutilizados sem perguntar novamente. Para mudar os endereços, edite `clusters.local.properties` e execute `setup.cmd` novamente.
 
 O setup também preserva a configuração original distribuída pelo Apache como `server.properties.apache-default`. Para gerar o UUID do cluster e formatar o armazenamento KRaft, o instalador chama diretamente a classe `kafka.tools.StorageTool` pela JVM, usando o classpath `.runtime/kafka_2.13-4.4.0/libs/*`. Ele evita chamar `kafka-storage.bat`, que pode montar uma linha de comando maior que o limite aceito pelo Windows em algumas máquinas. O diretório de dados só é formatado se ainda não houver `meta.properties` e a pasta estiver vazia. Se houver arquivos sem metadados, o instalador para e pede inspeção, em vez de formatar os dados às cegas.
 
@@ -264,6 +267,8 @@ Referência: [script oficial kafka-server-start.bat do Apache Kafka 4.4.0](https
 - Não compartilhe a pasta `.runtime/kafka-data` entre máquinas.
 - A autenticação do Kafbat UI está desabilitada no perfil local; não exponha a interface fora da própria máquina.
 - O comando `stop` pode recorrer ao encerramento forçado após 15 segundos.
+- Os nomes `dev-events-broker` e `uat-events-broker` são configurados automaticamente, mas os endereços bootstrap permanecem apenas no arquivo local `.runtime/kafka-ui/clusters.local.properties`.
+- Endereços bootstrap não são senhas ou tokens, mas podem revelar nomes e topologia da infraestrutura interna. Não os publique em um repositório público. Caso os clusters exijam SASL/SSL ou credenciais adicionais, a configuração de segurança do cliente Kafbat UI também deverá ser adicionada localmente.
 
 ---
 
