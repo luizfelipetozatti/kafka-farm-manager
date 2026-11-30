@@ -213,8 +213,89 @@ try {
     $clusterSettings = @{}
     if (Test-Path -LiteralPath $localClustersFile) {
         foreach ($line in Get-Content -LiteralPath $localClustersFile) {
-            if ($line -match '^\s*(DEV_EVENTS_BOOTSTRAP_SERVERS|UAT_EVENTS_BOOTSTRAP_SERVERS)\s*=\s*(.*?)\s*
+            $propertyMatch = [regex]::Match($line, '^\s*(?<name>DEV_EVENTS_BOOTSTRAP_SERVERS|UAT_EVENTS_BOOTSTRAP_SERVERS)\s*=\s*(?<value>.*?)\s*$')
+            if ($propertyMatch.Success) {
+                $clusterSettings[$propertyMatch.Groups['name'].Value] = $propertyMatch.Groups['value'].Value
+            }
+        }
+    }
 
+    function Test-BootstrapServers {
+        param([string]$Value)
+
+        if ([string]::IsNullOrWhiteSpace($Value)) { return $false }
+
+        foreach ($server in $Value.Split(',')) {
+            $candidate = $server.Trim()
+            if ($candidate -notmatch '^(?<host>[A-Za-z0-9][A-Za-z0-9.-]*):(?<port>\d{1,5})$') {
+                return $false
+            }
+            $portNumber = [int]$Matches['port']
+            if ($portNumber -lt 1 -or $portNumber -gt 65535) {
+                return $false
+            }
+        }
+
+        return $true
+    }
+
+    $devBootstrap = ''
+    if ($clusterSettings.ContainsKey('DEV_EVENTS_BOOTSTRAP_SERVERS')) {
+        $devBootstrap = [string]$clusterSettings['DEV_EVENTS_BOOTSTRAP_SERVERS']
+    }
+    if (-not (Test-BootstrapServers -Value $devBootstrap)) {
+        Write-Host ''
+        Write-Host 'Informe o bootstrap server do cluster DEV (host:porta).' -ForegroundColor Yellow
+        $devBootstrap = (Read-Host 'dev-events-broker').Trim()
+        if (-not (Test-BootstrapServers -Value $devBootstrap)) {
+            throw 'Bootstrap server DEV invalido. Informe host:porta, por exemplo broker.dev.interno:9092.'
+        }
+    }
+
+    $uatBootstrap = ''
+    if ($clusterSettings.ContainsKey('UAT_EVENTS_BOOTSTRAP_SERVERS')) {
+        $uatBootstrap = [string]$clusterSettings['UAT_EVENTS_BOOTSTRAP_SERVERS']
+    }
+    if (-not (Test-BootstrapServers -Value $uatBootstrap)) {
+        Write-Host ''
+        Write-Host 'Informe o bootstrap server do cluster UAT (host:porta).' -ForegroundColor Yellow
+        $uatBootstrap = (Read-Host 'uat-events-broker').Trim()
+        if (-not (Test-BootstrapServers -Value $uatBootstrap)) {
+            throw 'Bootstrap server UAT invalido. Informe host:porta, por exemplo broker.uat.interno:9092.'
+        }
+    }
+
+    $localClusterSettingsContent = @"
+# Arquivo local; nao versionar.
+# Enderecos internos dos clusters Kafka remotos.
+DEV_EVENTS_BOOTSTRAP_SERVERS=$devBootstrap
+UAT_EVENTS_BOOTSTRAP_SERVERS=$uatBootstrap
+"@
+    [System.IO.File]::WriteAllText($localClustersFile, $localClusterSettingsContent, (New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false))
+
+    $uiConfig = Join-Path $KafbatDir 'application-local.yml'
+    $uiConfigContent = @"
+server:
+  address: 127.0.0.1
+  port: 8080
+
+kafka:
+  clusters:
+    - name: local
+      bootstrapServers: "127.0.0.1:19092"
+    - name: dev-events-broker
+      bootstrapServers: "$devBootstrap"
+    - name: uat-events-broker
+      bootstrapServers: "$uatBootstrap"
+
+dynamic.config.enabled: true
+
+auth:
+  type: DISABLED
+"@
+    [System.IO.File]::WriteAllText($uiConfig, $uiConfigContent, (New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false))
+    Write-Host 'Configuracao local do Kafbat UI gerada com os clusters local, dev-events-broker e uat-events-broker.' -ForegroundColor Green
+    Write-Host "Enderecos remotos armazenados somente em: $localClustersFile"
     Write-Step 'Configurando Kafka local em modo KRaft'
     $serverProperties = Join-Path $KafkaHome 'config\server.properties'
     $kafkaDataDir = Join-Path $RuntimeRoot 'kafka-data'
