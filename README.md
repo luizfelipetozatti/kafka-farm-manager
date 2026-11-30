@@ -217,7 +217,7 @@ Quando a CA corporativa já estiver instalada nos certificados confiáveis do Wi
 git config --global http.sslBackend schannel
 ```
 
-Não desative a validação SSL. Se a CA não estiver instalada ou os downloads do setup forem bloqueados, solicite orientação à TI.
+Não desative a validação SSL. Os checksums SHA-256/SHA-512 são calculados pelas APIs criptográficas do .NET, sem depender do cmdlet `Get-FileHash`, que pode não estar disponível em versões antigas do Windows PowerShell. Se a CA não estiver instalada ou os downloads do setup forem bloqueados, solicite orientação à TI.
 
 **O setup falha durante downloads**
 
