@@ -177,6 +177,11 @@ auth:
     $metaProperties = Join-Path $kafkaDataDir 'meta.properties'
 
     if (-not (Test-Path -LiteralPath $metaProperties)) {
+        $existingDataEntries = @(Get-ChildItem -LiteralPath $kafkaDataDir -Force)
+        if ($existingDataEntries.Count -gt 0) {
+            throw "A pasta de dados $kafkaDataDir nao esta vazia, mas nao contem meta.properties. O instalador nao vai formatar essa pasta automaticamente. Inspecione ou escolha um diretorio de dados vazio."
+        }
+
         $templatePath = Join-Path $ProjectRoot 'config\server.properties.template'
         if (-not (Test-Path -LiteralPath $templatePath)) {
             throw "Template nao encontrado: $templatePath"
