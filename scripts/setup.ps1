@@ -46,6 +46,31 @@ function Get-RemoteSha512 {
     return $match.Value.ToUpperInvariant()
 }
 
+function Get-FileChecksum {
+    param(
+        [string]$Path,
+        [ValidateSet('SHA256', 'SHA512')][string]$Algorithm
+    )
+
+    # Usa .NET diretamente para funcionar também em versões do Windows PowerShell
+    # que ainda não possuem o cmdlet Get-FileHash.
+    switch ($Algorithm) {
+        'SHA256' { $hasher = [System.Security.Cryptography.SHA256]::Create() }
+        'SHA512' { $hasher = [System.Security.Cryptography.SHA512]::Create() }
+    }
+
+    $stream = $null
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        $hashBytes = $hasher.ComputeHash($stream)
+        return ([System.BitConverter]::ToString($hashBytes)).Replace('-', '').ToUpperInvariant()
+    }
+    finally {
+        if ($null -ne $stream) { $stream.Dispose() }
+        if ($null -ne $hasher) { $hasher.Dispose() }
+    }
+}
+
 function Download-VerifiedFile {
     param(
         [string]$Uri,
@@ -55,7 +80,7 @@ function Download-VerifiedFile {
     )
 
     if (Test-Path -LiteralPath $Destination) {
-        $currentHash = (Get-FileHash -LiteralPath $Destination -Algorithm $Algorithm).Hash
+        $currentHash = Get-FileChecksum -Path $Destination -Algorithm $Algorithm
         if ($currentHash -eq $ExpectedHash) {
             Write-Host "Arquivo ja baixado e validado: $([System.IO.Path]::GetFileName($Destination))"
             return
@@ -68,7 +93,7 @@ function Download-VerifiedFile {
     Write-Host "Baixando $([System.IO.Path]::GetFileName($Destination)) ..."
     Invoke-WebRequest -Uri $Uri -OutFile $Destination -UseBasicParsing
 
-    $actualHash = (Get-FileHash -LiteralPath $Destination -Algorithm $Algorithm).Hash
+    $actualHash = Get-FileChecksum -Path $Destination -Algorithm $Algorithm
     if ($actualHash -ne $ExpectedHash) {
         Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
         throw "Falha na validacao $Algorithm de $Destination. Download removido."
