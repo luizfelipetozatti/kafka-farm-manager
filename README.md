@@ -18,7 +18,7 @@ O instalador prepara o ambiente local em `.runtime/` e executa o build do projet
 2. Baixa Apache Kafka 4.4.0 e valida o SHA-512 publicado pelo Apache.
 3. Extrai o Kafka em `.runtime/kafka_2.13-4.4.0`.
 4. Gera a configuração de um broker KRaft local nas portas 19092 e 19093.
-5. Gera um UUID e formata o armazenamento KRaft somente na primeira preparação.
+5. Gera um UUID e formata o armazenamento KRaft somente na primeira preparação. Se a pasta de dados não estiver vazia e não tiver `meta.properties`, interrompe a preparação em vez de formatá-la às cegas.
 6. Baixa Kafbat UI 1.4.2 e valida o SHA-256 do artefato publicado na release oficial.
 7. Cria a configuração local do Kafbat UI, vinculada a `127.0.0.1:8080`.
 8. Baixa Apache Maven 3.10.2, valida seu SHA-512 e o extrai em `.runtime/maven/`.
@@ -96,7 +96,7 @@ O processo pode demorar conforme a conexão, pois baixa os binários do Kafka e 
 
 O instalador é idempotente para o uso normal:
 - Arquivos já baixados são reutilizados após validação de checksum.
-- O diretório KRaft só é formatado quando ainda não existe `meta.properties`.
+- O diretório KRaft só é formatado quando ainda não existe `meta.properties` e a pasta de dados está vazia.
 - Dados e configuração Kafka já formatados são preservados em novas execuções.
 - Um `application.yml` existente nunca é sobrescrito.
 - O arquivo original `server.properties` da distribuição é preservado como `server.properties.apache-default` antes da configuração local inicial.
